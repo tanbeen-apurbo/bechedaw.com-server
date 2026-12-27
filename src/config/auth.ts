@@ -1,4 +1,4 @@
-import { betterAuth } from 'better-auth';
+﻿import { betterAuth } from 'better-auth';
 import { mongodbAdapter } from 'better-auth/adapters/mongodb';
 import { jwt } from 'better-auth/plugins';
 import { db, mongoClient } from './db.ts';
@@ -39,6 +39,9 @@ export const auth = betterAuth({
     accountLinking: {
       enabled: true,
       trustedProviders: ['google'],
+      // Email/password sign-ups in this app are not email-verified, so allow a
+      // verified Google account with the same email to link to an existing user.
+      requireLocalEmailVerified: false,
     },
   },
   user: {
