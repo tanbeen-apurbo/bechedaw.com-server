@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import type {} from '../types/express.ts';
 import { ApiError, pickString } from '../utils/http.ts';
 import { loadRequestUser, verifyAccessToken } from '../modules/auth/auth.service.ts';
 import type { UserRole } from '../modules/users/user.model.ts';

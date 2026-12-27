@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# Local env files (keep names-only example)
+.env
+.env.*
+!.env.example
+
+# Vercel
+.vercel
+
+# Local upload fallback (only used in development when ImgBB is not configured)
+uploads/*
+!uploads/.gitkeep
+
+# Logs
+*.log
+npm-debug.log*

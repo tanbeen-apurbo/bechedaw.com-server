@@ -1,9 +1,11 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 import cors, { type CorsOptions } from 'cors';
 import multer from 'multer';
+import { toNodeHandler } from 'better-auth/node';
 import { ZodError } from 'zod';
-import { config } from './config/env.ts';
-import { isMongoConnected } from './config/db.ts';
+import { assertRuntimeConfig, config, isGoogleAuthConfigured, isImgbbConfigured } from './config/env.ts';
+import { auth } from './config/auth.ts';
+import { connectToMongoDB, isMongoConnected } from './config/db.ts';
 import { isStripeConfigured } from './services/stripe.ts';
 import { apiRouter } from './routes/index.ts';
 import { ApiError, sendError } from './utils/http.ts';
@@ -32,12 +34,15 @@ const corsOptions: CorsOptions = {
   optionsSuccessStatus: 204,
 };
 
-export function createApp() {
-  const app = express();
+export function createApp(app = express()) {
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
   app.use(cors(corsOptions));
+
+  // Better Auth handles email/password + Google OAuth endpoints at /api/auth/*.
+  // Mounted before json parsing because the handler consumes the raw request stream.
+  app.all('/api/auth/*splat', toNodeHandler(auth));
 
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -66,6 +71,18 @@ export function createApp() {
   app.use(express.json({ limit: '2mb' }));
   app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
+  app.use('/api', async (_req, res, next) => {
+    try {
+      assertRuntimeConfig();
+      await connectToMongoDB();
+      next();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error('[api] Database connection failed:', message);
+      sendError(res, 503, 'The API database is temporarily unavailable. Please try again.', 'DATABASE_UNAVAILABLE');
+    }
+  });
+
   app.get('/', (_req, res) => {
     res.json({
       success: true,
@@ -87,6 +104,8 @@ export function createApp() {
         database: isMongoConnected() ? 'connected' : 'disconnected',
         stripeConfigured: isStripeConfigured(),
         aiConfigured: Boolean(config.geminiApiKey),
+        googleAuthConfigured: isGoogleAuthConfigured(),
+        imgbbConfigured: isImgbbConfigured(),
         timestamp: new Date().toISOString(),
       },
     });

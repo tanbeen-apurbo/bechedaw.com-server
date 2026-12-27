@@ -1,4 +1,4 @@
-import { createApp } from './app.ts';
+import { createApp } from './create-app.ts';
 import { assertRuntimeConfig, config } from './config/env.ts';
 import { connectToMongoDB, disconnectFromMongoDB } from './config/db.ts';
 import { isStripeConfigured } from './services/stripe.ts';

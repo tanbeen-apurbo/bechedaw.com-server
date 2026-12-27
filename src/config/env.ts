@@ -44,9 +44,21 @@ export const config = {
   stripeCurrency: (process.env.STRIPE_CURRENCY?.trim() || 'bdt').toLowerCase(),
   geminiApiKey: process.env.GEMINI_API_KEY?.trim() || '',
   geminiModel: process.env.GEMINI_AI_MODEL?.trim() || 'gemini-3.5-flash-lite',
+  googleClientId: process.env.GOOGLE_CLIENT_ID?.trim() || '',
+  googleClientSecret: process.env.GOOGLE_CLIENT_SECRET?.trim() || '',
+  imgbbApiKey: process.env.IMGBB_API_KEY?.trim() || '',
+  imgbbUploadUrl: 'https://api.imgbb.com/1/upload',
   uploadDir: path.resolve(process.cwd(), 'uploads'),
   maxUploadBytes: Number(process.env.MAX_UPLOAD_BYTES ?? 5 * 1024 * 1024),
 } as const;
+
+export function isGoogleAuthConfigured(): boolean {
+  return Boolean(config.googleClientId && config.googleClientSecret);
+}
+
+export function isImgbbConfigured(): boolean {
+  return Boolean(config.imgbbApiKey);
+}
 
 export function assertRuntimeConfig(): void {
   if (!config.mongoUri) {

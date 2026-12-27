@@ -79,7 +79,7 @@ export async function applyForSeller(
     throw new ApiError(400, 'Business description must be between 10 and 1200 characters.', 'VALIDATION_ERROR');
   }
   let nidOrDocument = '';
-  if (file) nidOrDocument = uploadedFileUrl(file);
+  if (file) nidOrDocument = await uploadedFileUrl(file);
   else {
     nidOrDocument = pickString(body.nidOrDocument ?? body.document);
     if (!nidOrDocument) {

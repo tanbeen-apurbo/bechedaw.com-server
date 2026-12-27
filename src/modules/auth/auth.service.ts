@@ -109,7 +109,7 @@ export async function registerUser(input: RegisterInput, profileFile?: Express.M
 
   const role: UserRole = input.roleSelection === 'sell' ? 'seller' : 'user';
   const sellerStatus: SellerStatus | null = role === 'seller' ? 'pending' : null;
-  const image = profileFile ? uploadedFileUrl(profileFile) : input.profileImageUrl?.trim() || null;
+  const image = profileFile ? await uploadedFileUrl(profileFile) : input.profileImageUrl?.trim() || null;
 
   let result: { user: { id: string } };
   try {
@@ -178,6 +178,47 @@ export async function loginUser(rawEmail: string, password: string) {
   return { token, user: publicUser };
 }
 
+/**
+ * Completes a Google (Better Auth) sign-in: loads the user created/linked by
+ * Better Auth, fills in marketplace profile defaults and issues an API JWT.
+ */
+export async function loginWithOAuthUser(userId: string) {
+  if (!/^[0-9a-fA-F]{24}$/.test(userId)) {
+    throw new ApiError(401, 'Google sign-in could not be completed.', 'INVALID_CREDENTIALS');
+  }
+  const _id = new ObjectId(userId);
+  let doc = await usersCollection.findOne({ _id });
+  if (!doc) throw new ApiError(401, 'Google sign-in could not be completed.', 'INVALID_CREDENTIALS');
+  if (doc.isBanned) {
+    throw new ApiError(403, 'Your account has been suspended. Please contact support.', 'ACCOUNT_BANNED');
+  }
+
+  const patch: Partial<UserDocument> = {};
+  if (!isRole(doc.role)) patch.role = 'user';
+  if (doc.sellerStatus === undefined) patch.sellerStatus = null;
+  if (doc.isBanned === undefined) patch.isBanned = false;
+  if (!Array.isArray(doc.wishlist)) patch.wishlist = [];
+  if (typeof doc.phone !== 'string') patch.phone = '';
+  if (typeof doc.address !== 'string') patch.address = '';
+  if (typeof doc.businessName !== 'string') patch.businessName = '';
+  if (typeof doc.businessDescription !== 'string') patch.businessDescription = '';
+  if (doc.emailVerified === undefined) patch.emailVerified = true;
+  if (Object.keys(patch).length > 0) {
+    patch.updatedAt = new Date();
+    const updated = await usersCollection.findOneAndUpdate(
+      { _id },
+      { $set: patch },
+      { returnDocument: 'after' },
+    );
+    if (!updated) throw new ApiError(401, 'Google sign-in could not be completed.', 'INVALID_CREDENTIALS');
+    doc = updated;
+  }
+
+  const publicUser = toPublicUser(doc);
+  const token = await signAccessToken(publicUser);
+  return { token, user: publicUser };
+}
+
 export async function loadRequestUser(userId: string): Promise<RequestUser | null> {
   if (!/^[0-9a-fA-F]{24}$/.test(userId)) return null;
   const doc = await usersCollection.findOne({ _id: new ObjectId(userId) });
@@ -197,6 +238,7 @@ export function normalizeSellerStatus(value: unknown): SellerStatus | null {
 export const authService = {
   registerUser,
   loginUser,
+  loginWithOAuthUser,
   loadRequestUser,
   signAccessToken,
   verifyAccessToken,

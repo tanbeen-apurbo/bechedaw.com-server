@@ -2,7 +2,7 @@ import { ObjectId, type Document } from 'mongodb';
 import { db, withTransaction } from '../../config/db.ts';
 import { ApiError, buildPagination, escapeRegex, pickString } from '../../utils/http.ts';
 import { requireObjectId, toObjectId } from '../../utils/ids.ts';
-import { isSafeImageUrl } from '../../utils/files.ts';
+import { filesToUrls, isSafeImageUrl } from '../../utils/files.ts';
 import type { RequestUser } from '../../types/request-user.ts';
 import { categoriesCollection } from '../categories/category.model.ts';
 import { usersCollection } from '../users/user.model.ts';
@@ -309,8 +309,11 @@ export async function getListingById(
   return { ...listing, ...(wishlisted ? { wishlisted: true } : {}) } as PublicListing;
 }
 
-function parseImageInput(body: Record<string, unknown>, files?: Express.Multer.File[]): string[] | null {
-  const fromFiles = (files ?? []).map((file) => `/uploads/${file.filename}`);
+async function parseImageInput(
+  body: Record<string, unknown>,
+  files?: Express.Multer.File[],
+): Promise<string[] | null> {
+  const fromFiles = await filesToUrls(files);
   let fromBody: string[] = [];
   const raw = body.images;
   if (Array.isArray(raw)) {
@@ -379,7 +382,7 @@ export async function createListing(
   if (location.length < 2 || location.length > 100) {
     throw new ApiError(400, 'Location must be between 2 and 100 characters.', 'VALIDATION_ERROR');
   }
-  const images = parseImageInput(body as Record<string, unknown>, files);
+  const images = await parseImageInput(body as Record<string, unknown>, files);
   if (!images) throw new ApiError(400, 'At least one image is required.', 'VALIDATION_ERROR');
 
   const now = new Date();
@@ -458,7 +461,7 @@ export async function updateListing(
     set.location = location;
   }
   if (body.images !== undefined || files !== undefined) {
-    const images = parseImageInput(body as Record<string, unknown>, files);
+    const images = await parseImageInput(body as Record<string, unknown>, files);
     if (!images) throw new ApiError(400, 'At least one image is required.', 'VALIDATION_ERROR');
     set.images = images;
   }

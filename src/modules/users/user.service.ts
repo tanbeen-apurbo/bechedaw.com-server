@@ -49,7 +49,7 @@ export async function updateProfile(
     set.address = cleanString(body.address, 300);
   }
   if (profileFile) {
-    set.image = uploadedFileUrl(profileFile);
+    set.image = await uploadedFileUrl(profileFile);
   } else if (body.profileImage !== undefined) {
     const profileImage = cleanString(body.profileImage, 1000);
     if (profileImage && !isSafeImageUrl(profileImage)) {
